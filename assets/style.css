@@ -1,0 +1,29 @@
+:root { --ink:#1c2321; --muted:#5b6662; --line:#dfe5e2; --accent:#1f6f5c; --bg:#fbfcfb; --soft:#eef5f2; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; color:var(--ink); background:var(--bg); line-height:1.75; word-break:keep-all; }
+a { color:var(--accent); }
+.hero { min-height:88vh; display:flex; flex-direction:column; justify-content:center; padding:48px max(24px, calc(50vw - 380px)); background:var(--soft); border-bottom:1px solid var(--line); }
+.eyebrow { color:var(--muted); font-size:.95rem; margin:0; }
+.hero h1 { font-size:clamp(2.6rem, 8vw, 4.2rem); margin:.2em 0 .1em; letter-spacing:-.02em; }
+.oneliner { font-size:clamp(1.15rem, 3vw, 1.5rem); font-weight:600; max-width:34em; margin:.4em 0 1.4em; }
+.jump { display:flex; flex-wrap:wrap; gap:10px; }
+.jump a { padding:10px 16px; border:1px solid var(--accent); border-radius:999px; text-decoration:none; font-weight:600; }
+.jump a:hover, .jump a:focus-visible { background:var(--accent); color:#fff; }
+.contact { color:var(--muted); margin-top:1.6em; }
+main, footer { max-width:760px; margin:0 auto; padding:0 24px; }
+section { padding:56px 0 8px; }
+h2 { font-size:1.6rem; border-bottom:2px solid var(--ink); padding-bottom:.3em; }
+.lead { font-size:1.15rem; font-weight:700; }
+.date { color:var(--accent); }
+.tag { display:inline-block; font-size:.75rem; padding:0 8px; border-radius:999px; background:var(--soft); border:1px solid var(--line); color:var(--accent); vertical-align:2px; }
+.note, .asof, small { color:var(--muted); font-size:.9rem; }
+table.metrics { width:100%; border-collapse:collapse; font-size:.95rem; }
+.metrics th, .metrics td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+.metrics thead th { color:var(--muted); font-weight:600; }
+.ability h3 { margin-bottom:.2em; }
+.ability ul { padding-left:1.1em; }
+.ability time { font-weight:700; color:var(--accent); }
+.work { border:1px solid var(--line); border-radius:12px; padding:4px 20px; margin:16px 0; background:#fff; }
+.work.placeholder { border-style:dashed; background:transparent; }
+footer { border-top:1px solid var(--line); margin-top:56px; padding:24px; color:var(--muted); font-size:.9rem; }
+@media print { .hero { min-height:auto; } .jump { display:none; } }
