@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>인기 객실 오픈 점검기 — 김유빈</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  main { padding-top:24px; }
+  .who { font-size:1.15rem; font-weight:700; background:var(--soft); border-left:4px solid var(--accent); padding:12px 16px; border-radius:6px; }
+  .paper { color:var(--muted); font-size:.95rem; }
+  form { display:grid; gap:14px; margin:20px 0; }
+  label { font-weight:600; }
+  input[type=text] { font-size:1.1rem; padding:10px 12px; width:12em; border:1px solid var(--line); border-radius:8px; }
+  fieldset { border:1px solid var(--line); border-radius:8px; }
+  .result { border:1px solid var(--line); border-radius:12px; padding:16px 20px; background:#fff; }
+  .big { font-size:2rem; font-weight:800; color:var(--accent); }
+  .warn { background:#fff6e5; border:1px solid #f0d49a; border-radius:8px; padding:10px 14px; }
+  .err { background:#fdecec; border:1px solid #f3b3b3; border-radius:8px; padding:10px 14px; }
+  table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  th, td { border-bottom:1px solid var(--line); padding:6px; text-align:left; }
+  .step { font-weight:700; color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+<p><a href="../index.html#works">← 김유빈 사이트</a></p>
+<h1>인기 객실 오픈 점검기</h1>
+<p class="paper">근거 논문: 「인기 객실 동시 예약에서 동시 요청 수와 날짜 경합이 정합성과 꼬리 지연에 미치는 영향」(김유빈, 2026-12-04) · <a href="../papers/booking-concurrency.html">논문 읽기</a></p>
+<p class="who">이 앱은 인기 객실 예약을 여는 숙박 서비스 운영자가 동시 접속을 예상할 때, 논문 실측값으로 예상 응답 시간(p95)과 '한 건만 성공' 규칙을 보여 주어 오픈 전 점검을 돕습니다.</p>
+
+<form id="f" novalidate>
+  <div>
+    <label for="n"><span class="step">① </span>같은 순간 몰릴 예약 요청 수 (예: 50)</label><br>
+    <input id="n" type="text" inputmode="numeric" value="50" autocomplete="off">
+  </div>
+  <fieldset>
+    <legend><span class="step">② </span>요청이 노리는 날짜</legend>
+    <label><input type="radio" name="mode" value="same" checked> 모두 같은 객실·같은 날짜 (경합)</label><br>
+    <label><input type="radio" name="mode" value="spread"> 같은 객실, 서로 다른 날짜 (비경합)</label>
+  </fieldset>
+</form>
+
+<section class="result" aria-live="polite" id="out"></section>
+
+<h2><span class="step">③ </span>이 결과를 믿어도 되는 범위</h2>
+<ul>
+  <li>측정 환경: 직접 만든 숙박 예약 앱(Node.js + MySQL 8.4), 로컬 Docker, PC 한 대, 객실 1개·2박. 실제 클라우드 서버의 응답 시간과는 다릅니다.</li>
+  <li>실측한 요청 수는 10·30·100뿐입니다. 그 사이 값은 두 실측점을 직선으로 이은 <strong>추정</strong>이고, 범위 밖은 추정하지 않습니다.</li>
+  <li>"같은 날짜를 다투면 더 느리다"는 가설(H2)은 <strong>지지되지 않았습니다</strong>. 세 수준 모두 비경합이 더 느렸고, 원인은 아직 확인하지 않았습니다.</li>
+  <li>과예약 0건은 DB 기본 키로 막는 이 앱 구조에서, 동시 100건·60회 안에서만 확인한 결과입니다.</li>
+</ul>
+
+<h2>논문 실측값 (표 2, 실행 10회의 p95 중앙값, ms)</h2>
+<table>
+  <thead><tr><th>동시 요청 수</th><th>경합 p95 [최소~최대]</th><th>비경합 p95 [최소~최대]</th></tr></thead>
+  <tbody id="tbl"></tbody>
+</table>
+<p class="note">경합 조건 30회 모두 성공 예약 정확히 1건, 전체 60회(요청 2,800건)에서 과예약된 밤 0 (표 1).</p>
+</main>
+
+<script>
+// 논문 표 2: N별 실행별 p95의 중앙값과 [최소, 최대] (ms)
+const P95 = {
+  same:   { 10: [29.3, 26.1, 41.8], 30: [45.5, 34.3, 69.1], 100: [116.3, 102.7, 148.5] },
+  spread: { 10: [33.1, 25.2, 42.5], 30: [72.5, 64.7, 91.7], 100: [218.2, 187.0, 277.0] },
+};
+const NS = [10, 30, 100];
+const LABEL = { same: '경합(같은 날짜)', spread: '비경합(다른 날짜)' };
+
+// 실측점이면 실측값, 10~100 사이면 직선 보간, 범위 밖이면 null
+function estimate(mode, n) {
+  const t = P95[mode];
+  if (t[n]) return { value: t[n][0], measured: true, range: [t[n][1], t[n][2]] };
+  if (n < NS[0] || n > NS[NS.length - 1]) return null;
+  const hi = NS.find(x => x > n), lo = NS[NS.indexOf(hi) - 1];
+  const v = t[lo][0] + (t[hi][0] - t[lo][0]) * (n - lo) / (hi - lo);
+  return { value: Math.round(v * 10) / 10, measured: false, lo, hi };
+}
+
+// 입력 검사: 1 이상 100,000 이하의 정수만 받는다
+function parseN(raw) {
+  const s = String(raw).trim().replace(/,/g, '');
+  if (s === '') return { error: '요청 수를 입력해 주세요.' };
+  if (!/^\d+$/.test(s)) return { error: `"${raw}"는 사용할 수 없습니다. 1 이상의 정수(예: 50)를 입력해 주세요.` };
+  const n = Number(s);
+  if (n < 1) return { error: '요청 수는 1 이상이어야 합니다.' };
+  if (n > 100000) return { error: '100,000보다 큰 수는 받지 않습니다.' };
+  return { n };
+}
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+function render() {
+  const out = document.getElementById('out');
+  const p = parseN(document.getElementById('n').value);
+  if (p.error) { out.innerHTML = `<p class="err">${esc(p.error)}</p>`; return; }
+  const n = p.n, mode = document.querySelector('input[name=mode]:checked').value;
+  const other = mode === 'same' ? 'spread' : 'same';
+  const e = estimate(mode, n), o = estimate(other, n);
+  const fmt = n.toLocaleString('ko-KR');
+  let html = '';
+  if (!e) {
+    html += `<p class="warn">요청 ${fmt}건은 논문이 잰 범위(10~100건) 밖이라 응답 시간을 추정하지 않습니다. 이 규모라면 같은 방식으로 직접 부하 시험을 해야 합니다.</p>`;
+  } else {
+    html += `<p>${esc(LABEL[mode])} · 동시 요청 ${fmt}건일 때 예상 p95 응답 시간</p><p class="big">${e.value} ms</p>`;
+    html += e.measured
+      ? `<p>논문 실측값입니다 (실행 10회 범위 ${e.range[0]}~${e.range[1]} ms).</p>`
+      : `<p>실측점 ${e.lo}건과 ${e.hi}건 사이를 직선으로 이은 <strong>추정값</strong>입니다.</p>`;
+    html += `<p>비교 · ${esc(LABEL[other])}: <strong>${o.value} ms</strong>${o.measured ? ' (실측)' : ' (추정)'}${o.value > e.value ? ' — 비경합이 더 느립니다. 논문에서도 세 수준 모두 그랬습니다(H2 지지 안 됨).' : ''}</p>`;
+  }
+  html += mode === 'same'
+    ? `<p><strong>예약 결과 규칙:</strong> ${fmt}건 가운데 성공은 <strong>정확히 1건</strong>, 나머지 ${(n - 1).toLocaleString('ko-KR')}건은 '이미 예약됨'(409)으로 거절되어야 합니다. 논문에서는 경합 30회 모두 그랬고 과예약은 0건이었습니다.${n > 100 ? ' 단, 100건을 넘는 경우는 확인하지 않았습니다.' : ''}</p>`
+    : `<p><strong>예약 결과 규칙:</strong> 날짜가 겹치지 않으면 ${fmt}건이 모두 성공해야 합니다. 논문의 비경합 30회에서 모두 그랬습니다.</p>`;
+  out.innerHTML = html;
+}
+
+document.getElementById('tbl').innerHTML = NS.map(n =>
+  `<tr><td>${n}</td><td>${P95.same[n][0]} [${P95.same[n][1]}~${P95.same[n][2]}]</td><td>${P95.spread[n][0]} [${P95.spread[n][1]}~${P95.spread[n][2]}]</td></tr>`).join('');
+document.getElementById('f').addEventListener('input', render);
+document.getElementById('f').addEventListener('submit', ev => { ev.preventDefault(); render(); });
+render();
+
+// 자체 검사: 주소 끝에 ?selftest 를 붙이면 콘솔에 결과가 나온다
+if (location.search.includes('selftest')) {
+  const ok = [
+    estimate('same', 30).value === 45.5,
+    estimate('spread', 100).value === 218.2,
+    estimate('same', 65).value === 80.9,
+    estimate('same', 5) === null && estimate('same', 101) === null,
+    !!parseN('abc').error && !!parseN('').error && !!parseN('-3').error && !!parseN('1.5').error && parseN('1,000').n === 1000,
+  ];
+  console.log(ok.every(Boolean) ? 'selftest OK' : 'selftest FAIL', ok);
+}
+</script>
+</body>
+</html>
